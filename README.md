@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tummala Markets — Vijay's Stock Tracker
 
-## Getting Started
+A stock tracker with live quotes, interactive charts, a watchlist and a portfolio view.
+Built with Next.js (App Router), Tailwind CSS, SWR and TradingView Lightweight Charts.
 
-First, run the development server:
+## Features
+
+- **Markets** – index strip (S&P 500, Dow, Nasdaq, VIX, oil, gold, Bitcoin…), watchlist with
+  intraday sparklines, top gainers / losers / most active, and market news.
+- **Quote pages** – live price with pre/post-market, line and candlestick charts from 1 day to
+  all-time with volume, key statistics, company profile and related news.
+- **Portfolio** – add the shares you own to see market value, day change, total return and
+  allocation.
+
+Quotes refresh every few seconds while the tab is open. The watchlist and holdings are stored in
+the browser (`localStorage`), so they are per device for now.
+
+## Development
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Data source
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+All market data is fetched server-side in `src/lib/yahoo.ts` from Yahoo Finance's public,
+unofficial JSON endpoints and exposed to the UI through `/api/*` routes. No API key is needed,
+but the endpoints are undocumented and can rate-limit or block cloud hosts. To switch to a keyed
+provider (Finnhub, Twelve Data, Polygon…), reimplement the functions exported from that file —
+nothing else needs to change.
 
-## Learn More
+## Deploying
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Import the repository into Vercel; it is detected as a Next.js project and needs no configuration
+or environment variables.
