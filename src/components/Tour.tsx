@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { APP_NAME } from "@/lib/config";
 
 /* A guided demo. It moves through the real pages, spotlights each feature and
@@ -101,7 +101,7 @@ const STEPS: Step[] = [
     route: "/",
     target: "watchlist",
     title: "Your watchlist",
-    body: "The stocks you follow, with live prices that refresh every few seconds and flash when they move. Click a row to open that stock, or hover it and press × to remove it.",
+    body: "The stocks you follow, with live prices that refresh every few seconds and flash when they move. Click a row to open that stock, or use the × at the end of a row to remove it.",
   },
   {
     route: "/",
@@ -138,7 +138,7 @@ const STEPS: Step[] = [
     route: "/quote/AAPL",
     target: "chart",
     title: "Interactive chart",
-    body: "Pick any period from one day to all-time, and switch between a line and candlesticks. Watch: it's changing to one year, then to candles. Hover the chart to read exact prices.",
+    body: "Pick any period from one day to all-time, and switch between a line and candlesticks. Watch: it's changing to one year, then to candles. Hover or touch the chart to read exact prices.",
     run: (el, later) => {
       later(1300, () => clickButton(el, "1Y"));
       later(3000, () => clickButton(el, "Candles"));
@@ -190,7 +190,7 @@ interface Box {
 }
 
 const PAD = 8;
-const CARD_SPACE = 230; // room a card needs above or below the spotlight
+const CARD_GAP = 14; // space between the spotlight and the card
 
 function measure(el: HTMLElement): Box {
   let { top, left, right, bottom } = el.getBoundingClientRect();
@@ -226,6 +226,8 @@ export function Tour() {
   const [step, setStep] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [status, setStatus] = useState<"finding" | "ready" | "missing">("ready");
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(220);
 
   const go = useCallback((n: number) => {
     setStep(n);
@@ -283,7 +285,9 @@ export function Tour() {
         el = document.querySelector<HTMLElement>(`[data-tour="${s.target}"]`);
         if (el) {
           const found = el;
-          found.scrollIntoView({ block: "center", behavior: "smooth" });
+          // Tall targets go to the top of the screen so the card fits beneath.
+          const tall = found.getBoundingClientRect().height > window.innerHeight * 0.45;
+          found.scrollIntoView({ block: tall ? "start" : "center", behavior: "smooth" });
           later(500, () => {
             setStatus("ready");
             undo = s.run?.(found, later);
@@ -312,6 +316,16 @@ export function Tour() {
       undo?.();
     };
   }, [visible, step, pathname, router]);
+
+  // Track the card's real height so it is never placed where it won't fit.
+  const cardShown = visible && (!STEPS[step].target || status !== "finding");
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!cardShown || !el) return;
+    const ro = new ResizeObserver(() => setCardH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [cardShown, step]);
 
   // Keyboard: arrows / Enter to move, Escape to leave.
   useEffect(() => {
@@ -342,12 +356,13 @@ export function Tour() {
     const w = Math.min(360, spot.vw - 24);
     const left = Math.min(Math.max(spot.left + spot.width / 2 - w / 2, 12), spot.vw - w - 12);
     const ax = Math.min(Math.max(spot.left + spot.width / 2 - left, 24), w - 24);
+    const need = cardH + CARD_GAP + 12;
     const below = spot.vh - (spot.top + spot.height);
-    if (below >= CARD_SPACE) {
-      cardStyle = { top: spot.top + spot.height + 14, left, width: w };
+    if (below >= need) {
+      cardStyle = { top: spot.top + spot.height + CARD_GAP, left, width: w };
       arrow = { side: "top", x: ax };
-    } else if (spot.top >= CARD_SPACE) {
-      cardStyle = { bottom: spot.vh - spot.top + 14, left, width: w };
+    } else if (spot.top >= need) {
+      cardStyle = { bottom: spot.vh - spot.top + CARD_GAP, left, width: w };
       arrow = { side: "bottom", x: ax };
     } else if (spot.vw - (spot.left + spot.width) >= w + 28) {
       // Tall target: sit beside it, level with its upper part.
@@ -380,6 +395,7 @@ export function Tour() {
       {showCard && (
         <div
           key={step}
+          ref={cardRef}
           style={centred ? undefined : cardStyle}
           className={`absolute rounded-2xl border border-line bg-raised p-5 shadow-2xl shadow-black/70 ${
             centred

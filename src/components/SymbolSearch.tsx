@@ -114,7 +114,7 @@ export function SymbolSearch({
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-96 overflow-auto rounded-lg border border-line bg-raised py-1 shadow-2xl shadow-black/50"
+          className="absolute right-0 top-full z-50 mt-1.5 max-h-96 w-full min-w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overflow-x-hidden rounded-lg border border-line bg-raised py-1 shadow-2xl shadow-black/50"
         >
           {results.length === 0 && (
             <li className="px-3 py-3 text-sm text-muted">
@@ -127,15 +127,15 @@ export function SymbolSearch({
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(r)}
-                className={`flex w-full items-center gap-3 px-3 py-2 text-left ${
+                className={`flex w-full items-center gap-3 px-3 py-1.5 text-left ${
                   i === active ? "bg-accent/12" : ""
                 }`}
               >
-                <span className="w-20 shrink-0 truncate text-sm font-semibold text-ink">
-                  {r.symbol}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">{r.symbol}</span>
+                  <span className="block truncate text-xs text-muted">{r.name}</span>
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm text-muted">{r.name}</span>
-                <span className="shrink-0 text-xs text-faint">
+                <span className="max-w-[45%] shrink-0 truncate text-right text-xs text-faint">
                   {r.type}
                   {r.exchange ? ` · ${r.exchange}` : ""}
                 </span>

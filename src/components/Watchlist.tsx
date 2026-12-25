@@ -87,7 +87,7 @@ export function Watchlist() {
                         onClick={() => removeWatch(s)}
                         aria-label={`Remove ${s} from watchlist`}
                         title="Remove"
-                        className="rounded p-1 text-faint opacity-0 transition hover:bg-line hover:text-ink focus:opacity-100 group-hover:opacity-100"
+                        className="rounded p-1 text-faint opacity-0 transition hover:bg-line hover:text-ink focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                       >
                         <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                           <path d="m4 4 8 8M12 4l-8 8" />

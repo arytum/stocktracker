@@ -47,6 +47,11 @@ body {
   font-feature-settings: "tnum" 1, "cv11" 1;
 }
 
+/* Keeps tour targets clear of the sticky header when scrolled to. */
+[data-tour] {
+  scroll-margin-top: 4.5rem;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }
