@@ -233,7 +233,7 @@ export function PortfolioView() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-tour="summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card label="Total value">
           {ready ? <Flash value={total}>{fmtMoney(total)}</Flash> : rows.length ? "…" : fmtMoney(0)}
         </Card>
@@ -252,7 +252,7 @@ export function PortfolioView() {
         <Card label="Cost basis">{ready ? fmtMoney(totalCost) : "—"}</Card>
       </div>
 
-      <Panel title="Add a holding">
+      <Panel title="Add a holding" tour="add-holding">
         <AddHolding key={initialSymbol} initialSymbol={initialSymbol} />
       </Panel>
 

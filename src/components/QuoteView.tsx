@@ -171,7 +171,7 @@ export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
             </>
           )}
         </div>
-        <div className="flex gap-2">
+        <div data-tour="watch-actions" className="flex gap-2">
           <button
             type="button"
             onClick={() => toggleWatch(symbol)}
@@ -196,7 +196,7 @@ export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
         </div>
       </div>
 
-      <div>
+      <div data-tour="price" className="w-fit">
         {q ? (
           <>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -225,7 +225,7 @@ export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <Panel>
+          <Panel tour="chart">
             <PriceChart
               symbol={symbol}
               livePrice={q?.price ?? null}
@@ -233,7 +233,7 @@ export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
             />
           </Panel>
 
-          <Panel title="Key statistics">
+          <Panel title="Key statistics" tour="stats">
             {q ? (
               <dl className="grid grid-cols-2 gap-x-8 px-4 pb-2 sm:grid-cols-3 lg:grid-cols-4">
                 <Stat label="Previous close">{fmtPrice(q.prevClose)}</Stat>

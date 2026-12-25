@@ -22,7 +22,7 @@ export function IndexStrip() {
   const { quotes } = useQuotes(SYMBOLS);
   const sparks = useSparks(SYMBOLS);
   return (
-    <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 [scrollbar-width:none]">
+    <div data-tour="indices" className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 [scrollbar-width:none]">
       {INDICES.map(({ symbol, label }) => {
         const q = quotes[symbol];
         return (

@@ -14,6 +14,7 @@ export function Watchlist() {
 
   return (
     <Panel
+      tour="watchlist"
       title={
         <>
           Watchlist <span className="ml-1 font-normal text-faint">{symbols.length}</span>
@@ -21,6 +22,7 @@ export function Watchlist() {
       }
       action={
         <SymbolSearch
+          tour="watch-add"
           className="w-56 sm:w-64"
           placeholder="Add symbol…"
           onSelect={(r) => {

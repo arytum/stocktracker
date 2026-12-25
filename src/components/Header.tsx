@@ -90,6 +90,7 @@ export function Header() {
           <ActiveNav />
         </Suspense>
         <SymbolSearch
+          tour="search"
           className="min-w-0 flex-1 sm:max-w-md"
           onSelect={(r) => router.push(quoteHref(r.symbol))}
         />

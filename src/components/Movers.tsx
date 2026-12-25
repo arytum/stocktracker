@@ -19,6 +19,7 @@ export function Movers() {
   const rows = data?.[tab];
   return (
     <Panel
+      tour="movers"
       title="Market movers"
       action={
         <div className="flex gap-1 rounded-lg bg-raised p-0.5">

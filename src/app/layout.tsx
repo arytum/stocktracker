@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Tour, TourButton } from "@/components/Tour";
@@ -37,7 +38,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </p>
           </div>
         </footer>
-        <Tour />
+        <Suspense fallback={null}>
+          <Tour />
+        </Suspense>
       </body>
     </html>
   );

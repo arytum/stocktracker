@@ -9,11 +9,13 @@ export function SymbolSearch({
   placeholder = "Search stocks, ETFs, indices, crypto…",
   className = "",
   autoFocus = false,
+  tour,
 }: {
   onSelect: (r: SearchResult) => void;
   placeholder?: string;
   className?: string;
   autoFocus?: boolean;
+  tour?: string;
 }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -60,7 +62,7 @@ export function SymbolSearch({
   };
 
   return (
-    <div ref={boxRef} className={`relative ${className}`}>
+    <div ref={boxRef} data-tour={tour} className={`relative ${className}`}>
       <svg
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint"
         viewBox="0 0 20 20"
