@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Header } from "@/components/Header";
+import { Tour, TourButton } from "@/components/Tour";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 import "./globals.css";
 
@@ -19,14 +20,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
         <footer className="border-t border-line">
-          <p className="mx-auto max-w-7xl px-4 py-5 text-xs leading-relaxed text-faint sm:px-6">
-            <span className="font-medium text-muted">
-              {APP_NAME} · {APP_TAGLINE}.
-            </span>{" "}
-            Quotes come from public market data and may be delayed by 15 minutes or more depending on
-            the exchange. For information only — not investment advice.
-          </p>
+          <div className="mx-auto max-w-7xl space-y-2 px-4 py-5 text-xs leading-relaxed text-faint sm:px-6">
+            <p>
+              <span className="font-medium text-muted">
+                {APP_NAME} · {APP_TAGLINE}.
+              </span>{" "}
+              New here? <TourButton />
+            </p>
+            <p>
+              Quotes come from public market data and may be delayed by 15 minutes or more depending
+              on the exchange. For information only — not investment advice.
+            </p>
+            <p>
+              Created by the great Aryan in under an hour with best friend Claude and over 8 million
+              tokens.
+            </p>
+          </div>
         </footer>
+        <Tour />
       </body>
     </html>
   );
