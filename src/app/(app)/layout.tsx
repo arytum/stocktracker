@@ -22,8 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             on the exchange. For information only — not investment advice.
           </p>
           <p>
-            Created by the great Aryan in under an hour with best friend Claude and over 8 million
-            tokens.
+            Created by the great Aryan with best friend Claude and over 8 million tokens.
           </p>
         </div>
       </footer>
