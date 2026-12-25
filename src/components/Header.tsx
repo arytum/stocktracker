@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuotes } from "@/lib/hooks";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 import { quoteHref } from "@/lib/format";
+import { logOut, useUsername } from "@/lib/store";
 import { SymbolSearch } from "./SymbolSearch";
 
 const NAV = [
@@ -62,6 +63,63 @@ function ActiveNav() {
   return <NavLinks pathname={usePathname()} />;
 }
 
+function AccountMenu() {
+  const username = useUsername();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!username) return <div className="size-8 rounded-full bg-raised" aria-hidden />;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account: ${username}`}
+        className="flex size-8 items-center justify-center rounded-full bg-accent/15 text-sm font-semibold uppercase text-accent ring-1 ring-accent/30 hover:bg-accent/25"
+      >
+        {username[0]}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-52 rounded-lg border border-line bg-raised p-1.5 shadow-2xl shadow-black/50"
+        >
+          <div className="px-2.5 py-2">
+            <div className="text-xs text-faint">Signed in as</div>
+            <div className="truncate text-sm font-semibold">{username}</div>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void logOut()}
+            className="w-full rounded-md px-2.5 py-2 text-left text-sm text-ink hover:bg-line"
+          >
+            Log out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Header() {
   const router = useRouter();
   return (
@@ -94,8 +152,9 @@ export function Header() {
           className="min-w-0 flex-1 sm:max-w-md"
           onSelect={(r) => router.push(quoteHref(r.symbol))}
         />
-        <div className="ml-auto">
+        <div className="ml-auto flex shrink-0 items-center gap-4">
           <MarketStatus />
+          <AccountMenu />
         </div>
       </div>
     </header>

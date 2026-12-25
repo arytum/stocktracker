@@ -12,8 +12,28 @@ Built with Next.js (App Router), Tailwind CSS, SWR and TradingView Lightweight C
 - **Portfolio** – add the shares you own to see market value, day change, total return and
   allocation.
 
-Quotes refresh every few seconds while the tab is open. The watchlist and holdings are stored in
-the browser (`localStorage`), so they are per device for now.
+Quotes refresh every few seconds while the tab is open.
+
+## Accounts
+
+The whole site is behind a login. Each account has its own watchlist and portfolio, stored on the
+server, so they follow the person to any device and are never visible to another account.
+
+- Creating an account needs an invite code. The code is **not** in this repository: it is read
+  from the `SIGNUP_CODE` environment variable.
+- Passwords are stored only as salted scrypt hashes. Sessions are signed, HTTP-only cookies.
+- Login and signup attempts are rate-limited.
+
+### Required setup (production)
+
+| What | Where | Notes |
+|---|---|---|
+| Redis database | Vercel project → Storage → Upstash Redis | Sets `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_*`) automatically |
+| `SIGNUP_CODE` | Vercel project → Settings → Environment Variables | The invite code people type to create an account |
+| `AUTH_SECRET` (optional) | same place | Session signing key. If unset, one is generated and kept in Redis |
+
+In local development no setup is needed beyond a `.env.local` containing `SIGNUP_CODE=...`;
+accounts are then kept in `.data/store.json` (git-ignored).
 
 ## Development
 

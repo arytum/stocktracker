@@ -174,7 +174,7 @@ const STEPS: Step[] = [
   },
   {
     title: "That's the tour",
-    body: "Your watchlist and portfolio are saved in this browser. You can replay this demo any time from the link at the bottom of every page.",
+    body: "Your watchlist and portfolio are saved to your account, so they follow you to any device you log in on. You can replay this demo any time from the link at the bottom of every page.",
   },
 ];
 

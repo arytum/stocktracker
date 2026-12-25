@@ -13,7 +13,7 @@ import {
   quoteHref,
   tone,
 } from "@/lib/format";
-import { addLot, removeSymbolLots, useLots } from "@/lib/store";
+import { addLot, removeSymbolLots, useLots, useUserLoaded } from "@/lib/store";
 import { SymbolSearch } from "./SymbolSearch";
 import { ErrorNote, Flash, Panel } from "./ui";
 
@@ -189,6 +189,7 @@ function Card({ label, children, sub }: { label: string; children: React.ReactNo
 
 export function PortfolioView() {
   const lots = useLots();
+  const loaded = useUserLoaded();
   const addParam = (useSearchParams().get("add") ?? "").toUpperCase();
   const initialSymbol = /^[A-Z0-9.\-^=]{1,20}$/.test(addParam) ? addParam : "";
   const symbols = [...new Set(lots.map((l) => l.symbol))];
@@ -229,7 +230,7 @@ export function PortfolioView() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Portfolio</h1>
         <p className="mt-1 text-sm text-muted">
-          Holdings are saved in this browser. Values update with live quotes.
+          Holdings are saved to your account. Values update with live quotes.
         </p>
       </div>
 
@@ -265,7 +266,9 @@ export function PortfolioView() {
           }
           className="min-w-0"
         >
-          {rows.length === 0 ? (
+          {!loaded ? (
+            <ErrorNote>Loading your holdings…</ErrorNote>
+          ) : rows.length === 0 ? (
             <ErrorNote>
               No holdings yet. Add the shares you own above to see their value, day change and total
               return.

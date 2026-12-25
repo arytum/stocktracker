@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useQuotes, useSparks } from "@/lib/hooks";
 import { fmtCompact, fmtPrice, fmtSigned, quoteHref, tone } from "@/lib/format";
-import { removeWatch, toggleWatch, useWatchlist } from "@/lib/store";
+import { removeWatch, toggleWatch, useUserLoaded, useWatchlist } from "@/lib/store";
 import { SymbolSearch } from "./SymbolSearch";
 import { ChangePill, ErrorNote, Flash, Panel, Skeleton, Sparkline } from "./ui";
 
 export function Watchlist() {
   const symbols = useWatchlist();
+  const loaded = useUserLoaded();
   const { quotes, error } = useQuotes(symbols);
   const sparks = useSparks(symbols);
 
@@ -17,7 +18,8 @@ export function Watchlist() {
       tour="watchlist"
       title={
         <>
-          Watchlist <span className="ml-1 font-normal text-faint">{symbols.length}</span>
+          Watchlist{" "}
+          {loaded && <span className="ml-1 font-normal text-faint">{symbols.length}</span>}
         </>
       }
       action={
@@ -31,7 +33,13 @@ export function Watchlist() {
         />
       }
     >
-      {symbols.length === 0 ? (
+      {!loaded ? (
+        <div className="space-y-3 p-4" aria-label="Loading your watchlist">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-9 w-full" />
+          ))}
+        </div>
+      ) : symbols.length === 0 ? (
         <ErrorNote>Your watchlist is empty. Search for a symbol above to start tracking it.</ErrorNote>
       ) : (
         <div className="overflow-x-auto">

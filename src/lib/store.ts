@@ -1,98 +1,151 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { newId, type Lot, type UserData } from "./userdata";
 
 /**
- * Browser-local persistence for the watchlist and portfolio lots.
- * Everything lives in localStorage for now; this module is the single place to
- * change when accounts / a database are added.
+ * The signed-in user's watchlist and portfolio lots.
+ *
+ * The data lives on the server under their account (/api/userdata). This
+ * module loads it once, keeps a copy in memory for instant UI updates, and
+ * saves changes back in the background.
  */
 
-export interface Lot {
-  id: string;
-  symbol: string;
-  shares: number;
-  cost: number; // price paid per share
-  date: string | null; // yyyy-mm-dd
+export type { Lot };
+
+interface State extends UserData {
+  loaded: boolean;
+  username: string | null;
 }
 
-const DEFAULT_WATCHLIST = ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA"];
+const EMPTY: State = { loaded: false, username: null, watchlist: [], lots: [] };
+let state: State = EMPTY;
+const listeners = new Set<() => void>();
+let loading: Promise<void> | null = null;
+let saveTimer: number | undefined;
+let saving: Promise<unknown> = Promise.resolve();
+let dirty = false;
 
-function createStore<T>(key: string, fallback: T) {
-  let value: T = fallback;
-  let loaded = false;
-  const listeners = new Set<() => void>();
+function emit() {
+  listeners.forEach((fn) => fn());
+}
 
-  const read = () => {
+function toLogin() {
+  // A full page load (not a client-side route change) so no signed-in state lingers.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  if (!window.location.pathname.startsWith("/login")) window.location.assign("/login");
+}
+
+function load(): Promise<void> {
+  loading ??= (async () => {
     try {
-      const raw = window.localStorage.getItem(key);
-      value = raw ? (JSON.parse(raw) as T) : fallback;
-    } catch {
-      value = fallback;
-    }
-    loaded = true;
-  };
-
-  const subscribe = (fn: () => void) => {
-    listeners.add(fn);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === key) {
-        read();
-        fn();
+      const res = await fetch("/api/userdata", { cache: "no-store" });
+      if (res.status === 401) return toLogin();
+      if (!res.ok) throw new Error(`Could not load your data (${res.status})`);
+      const body = (await res.json()) as UserData & { username: string };
+      // Don't clobber edits made while the request was in flight.
+      if (!dirty) {
+        state = { loaded: true, username: body.username, watchlist: body.watchlist, lots: body.lots };
+        emit();
       }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => {
-      listeners.delete(fn);
-      window.removeEventListener("storage", onStorage);
-    };
-  };
-
-  const get = () => {
-    if (!loaded) read();
-    return value;
-  };
-
-  const set = (next: T | ((prev: T) => T)) => {
-    value = typeof next === "function" ? (next as (p: T) => T)(get()) : next;
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // Storage full or unavailable; keep the in-memory value.
+    } catch (err) {
+      console.error(err);
+      loading = null; // allow a retry
+      window.setTimeout(load, 5000);
     }
-    listeners.forEach((fn) => fn());
-  };
-
-  const use = () => useSyncExternalStore(subscribe, get, () => fallback);
-
-  return { use, get, set };
+  })();
+  return loading;
 }
 
-const watchlistStore = createStore<string[]>("st.watchlist.v1", DEFAULT_WATCHLIST);
-const lotsStore = createStore<Lot[]>("st.lots.v1", []);
+function save() {
+  dirty = true;
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    const body = JSON.stringify({ watchlist: state.watchlist, lots: state.lots });
+    saving = saving.then(async () => {
+      try {
+        const res = await fetch("/api/userdata", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive: true,
+        });
+        if (res.status === 401) return toLogin();
+        if (!res.ok) throw new Error(`Save failed (${res.status})`);
+        dirty = false;
+      } catch (err) {
+        console.error(err);
+        window.setTimeout(save, 4000); // try again shortly
+      }
+    });
+  }, 250);
+}
 
-export const useWatchlist = watchlistStore.use;
-export const useLots = lotsStore.use;
+function update(change: (s: State) => Partial<UserData>) {
+  if (!state.loaded) return; // nothing to edit until the account's data has arrived
+  state = { ...state, ...change(state) };
+  emit();
+  save();
+}
 
-export function toggleWatch(symbol: string) {
-  watchlistStore.set((list) =>
-    list.includes(symbol) ? list.filter((s) => s !== symbol) : [...list, symbol],
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  void load();
+  // Pick up changes made on another device when the tab is looked at again.
+  const onVisible = () => {
+    if (document.visibilityState === "visible" && !dirty) {
+      loading = null;
+      void load();
+    }
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    listeners.delete(fn);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
+}
+
+function useStore<T>(select: (s: State) => T): T {
+  return useSyncExternalStore(
+    subscribe,
+    () => select(state),
+    () => select(EMPTY),
   );
 }
 
+export const useWatchlist = () => useStore((s) => s.watchlist);
+export const useLots = () => useStore((s) => s.lots);
+/** False until the account's data has been fetched. */
+export const useUserLoaded = () => useStore((s) => s.loaded);
+export const useUsername = () => useStore((s) => s.username);
+
+export function toggleWatch(symbol: string) {
+  update((s) => ({
+    watchlist: s.watchlist.includes(symbol)
+      ? s.watchlist.filter((x) => x !== symbol)
+      : [...s.watchlist, symbol],
+  }));
+}
+
 export function removeWatch(symbol: string) {
-  watchlistStore.set((list) => list.filter((s) => s !== symbol));
+  update((s) => ({ watchlist: s.watchlist.filter((x) => x !== symbol) }));
 }
 
 export function addLot(lot: Omit<Lot, "id">) {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  lotsStore.set((lots) => [...lots, { ...lot, id }]);
+  update((s) => ({ lots: [...s.lots, { ...lot, id: newId() }] }));
 }
 
 export function removeLot(id: string) {
-  lotsStore.set((lots) => lots.filter((l) => l.id !== id));
+  update((s) => ({ lots: s.lots.filter((l) => l.id !== id) }));
 }
 
 export function removeSymbolLots(symbol: string) {
-  lotsStore.set((lots) => lots.filter((l) => l.symbol !== symbol));
+  update((s) => ({ lots: s.lots.filter((l) => l.symbol !== symbol) }));
+}
+
+export async function logOut() {
+  await saving.catch(() => undefined);
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/login");
 }
