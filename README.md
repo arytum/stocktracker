@@ -1,4 +1,4 @@
-# Tummala Markets — Vijay's Stock Tracker
+# Tummala Markets — Stock Tracker
 
 A stock tracker with live quotes, interactive charts, a watchlist and a portfolio view.
 Built with Next.js (App Router), Tailwind CSS, SWR and TradingView Lightweight Charts.
