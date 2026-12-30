@@ -99,3 +99,30 @@ export interface Movers {
 
 export const RANGES = ["1D", "5D", "1M", "6M", "YTD", "1Y", "5Y", "MAX"] as const;
 export type RangeKey = (typeof RANGES)[number];
+
+export interface OptionContract {
+  /** Contract symbol, e.g. AAPL261230C00330000. */
+  symbol: string;
+  strike: number;
+  last: number | null;
+  bid: number | null;
+  ask: number | null;
+  change: number | null;
+  changePct: number | null;
+  volume: number | null;
+  openInterest: number | null;
+  /** Implied volatility as a fraction (0.25 = 25%). */
+  iv: number | null;
+  itm: boolean;
+}
+
+export interface OptionChain {
+  underlying: string;
+  price: number | null;
+  /** Available expiry dates, unix seconds (00:00 UTC of the expiry day). */
+  expirations: number[];
+  /** The expiry these contracts belong to. */
+  expiry: number | null;
+  calls: OptionContract[];
+  puts: OptionContract[];
+}

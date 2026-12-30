@@ -8,6 +8,8 @@
 import "server-only";
 import type {
   Candle,
+  OptionChain,
+  OptionContract,
   ChartData,
   Movers,
   NewsItem,
@@ -165,7 +167,8 @@ export function normalizeSymbols(input: string): string[] {
   const seen = new Set<string>();
   for (const raw of input.split(",")) {
     const s = raw.trim().toUpperCase();
-    if (s && /^[A-Z0-9.\-^=]{1,20}$/.test(s)) seen.add(s);
+    // Long enough for option contract symbols (up to 21 characters).
+    if (s && /^[A-Z0-9.\-^=]{1,24}$/.test(s)) seen.add(s);
   }
   return [...seen].slice(0, 100);
 }
@@ -377,5 +380,44 @@ export async function getMovers(count = 6): Promise<Movers> {
       screener("most_actives", count),
     ]);
     return { gainers, losers, actives };
+  });
+}
+
+/* ------------------------------------------------------------- options */
+
+function toContract(c: any): OptionContract {
+  return {
+    symbol: c.contractSymbol,
+    strike: c.strike,
+    last: num(c.lastPrice),
+    bid: num(c.bid),
+    ask: num(c.ask),
+    change: num(c.change),
+    changePct: num(c.percentChange),
+    volume: num(c.volume),
+    openInterest: num(c.openInterest),
+    iv: num(c.impliedVolatility),
+    itm: !!c.inTheMoney,
+  };
+}
+
+/** The option chain for one expiry of a stock or ETF (the nearest expiry if none is given). */
+export async function getOptionChain(symbol: string, expiry?: number): Promise<OptionChain> {
+  return cached(`opt:${symbol}:${expiry ?? "next"}`, 15_000, async () => {
+    const data = await getJson(
+      `${Q2}/v7/finance/options/${encodeURIComponent(symbol)}${expiry ? `?date=${expiry}` : ""}`,
+      true,
+    );
+    const r = data?.optionChain?.result?.[0];
+    if (!r) throw new UpstreamError(404, `No options for ${symbol}`);
+    const o = r.options?.[0];
+    return {
+      underlying: r.underlyingSymbol ?? symbol,
+      price: num(r.quote?.regularMarketPrice),
+      expirations: (r.expirationDates ?? []) as number[],
+      expiry: num(o?.expirationDate),
+      calls: ((o?.calls ?? []) as any[]).map(toContract),
+      puts: ((o?.puts ?? []) as any[]).map(toContract),
+    };
   });
 }

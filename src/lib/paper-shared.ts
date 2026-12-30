@@ -5,6 +5,57 @@ export type Side = "buy" | "sell";
 export type OrderType = "market" | "limit" | "stop";
 export type OrderStatus = "working" | "filled" | "cancelled" | "rejected";
 
+/** What an option contract is: the right to buy (call) or sell (put) 100 shares at the strike. */
+export interface OptionInfo {
+  underlying: string;
+  type: "call" | "put";
+  strike: number;
+  /** Expiry day, unix seconds at 00:00 UTC. */
+  expiry: number;
+}
+
+/** Shares controlled by one option contract. */
+export const CONTRACT_SIZE = 100;
+
+/** Dollars per 1.00 of price for one unit: 100 for an option contract, 1 for a share. */
+export function multiplier(x: { opt?: OptionInfo }): number {
+  return x.opt ? CONTRACT_SIZE : 1;
+}
+
+/** Read an option contract symbol such as AAPL261230C00330000. Null if it isn't one. */
+export function parseOptionSymbol(symbol: string): OptionInfo | null {
+  const m = /^([A-Z]{1,6})(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(symbol);
+  if (!m) return null;
+  const expiry = Date.UTC(2000 + Number(m[2]), Number(m[3]) - 1, Number(m[4])) / 1000;
+  return { underlying: m[1], type: m[5] === "C" ? "call" : "put", strike: Number(m[6]) / 1000, expiry };
+}
+
+/** US options stop trading at 4pm New York time on the expiry day (21:00 UTC in winter). */
+export function optionExpired(opt: OptionInfo, nowMs: number): boolean {
+  return nowMs > (opt.expiry + 21 * 3600 + 15 * 60) * 1000;
+}
+
+export function fmtExpiry(expiry: number, long = false): string {
+  return new Date(expiry * 1000).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: long ? "numeric" : "2-digit",
+  });
+}
+
+/** "AAPL $330 Call · Dec 30, 26" */
+export function optionLabel(opt: OptionInfo): string {
+  return `${opt.underlying} $${opt.strike.toLocaleString("en-US", { maximumFractionDigits: 3 })} ${
+    opt.type === "call" ? "Call" : "Put"
+  } · ${fmtExpiry(opt.expiry)}`;
+}
+
+/** How a position, order or trade should be named in tables. */
+export function instrumentLabel(x: { symbol: string; opt?: OptionInfo }): string {
+  return x.opt ? optionLabel(x.opt) : x.symbol;
+}
+
 export interface PaperSettings {
   /** Flat fee charged on every fill, in dollars. */
   commission: number;
@@ -23,6 +74,8 @@ export interface Position {
   qty: number;
   avgPrice: number;
   openedAt: number; // ms
+  /** Set when this is an option contract; qty is then a number of contracts. */
+  opt?: OptionInfo;
 }
 
 export interface Order {
@@ -47,6 +100,7 @@ export interface Order {
   /** Exit orders created from tp/sl share a group: one filling cancels the other. */
   group?: string;
   role?: "tp" | "sl";
+  opt?: OptionInfo;
 }
 
 export interface Trade {
@@ -62,6 +116,7 @@ export interface Trade {
   /** Shares of an existing position this fill closed. */
   closedQty: number;
   t: number;
+  opt?: OptionInfo;
 }
 
 export interface PaperAccount {
@@ -98,10 +153,25 @@ export function untradableReason(q: Quote | undefined): string | null {
   return null;
 }
 
-/** The price a simulated order trades at: the extended-hours price when there is one. */
+/**
+ * The price used to value a holding. Shares: the latest price, including
+ * extended hours. Options: the midpoint of bid and ask when both exist, since
+ * an option's last trade can be hours old.
+ */
 export function tradePrice(q: Quote | undefined): number | null {
   if (!q) return null;
+  if (q.quoteType === "OPTION") {
+    if (q.bid != null && q.ask != null && q.bid > 0 && q.ask > 0) return (q.bid + q.ask) / 2;
+    return q.price;
+  }
   return q.extPrice ?? q.price;
+}
+
+/** The price an option order fills at: you buy at the ask and sell at the bid. */
+export function optionFillPrice(q: Quote | undefined, side: Side): number | null {
+  if (!q) return null;
+  const quoted = side === "buy" ? q.ask : q.bid;
+  return quoted != null && quoted > 0 ? quoted : q.price;
 }
 
 export function round6(n: number): number {
@@ -131,12 +201,13 @@ export function summarize(acct: PaperAccount, price: (symbol: string) => number 
   today.setHours(0, 0, 0, 0);
   for (const p of acct.positions) {
     const px = price(p.symbol) ?? p.avgPrice;
-    positionsValue += p.qty * px;
-    exposure += Math.abs(p.qty) * px;
-    unrealized += (px - p.avgPrice) * p.qty;
+    const units = p.qty * multiplier(p);
+    positionsValue += units * px;
+    exposure += Math.abs(units) * px;
+    unrealized += (px - p.avgPrice) * units;
     const q = quotes?.[p.symbol];
     // Bought today: the day's P&L is everything since the buy. Otherwise today's move.
-    dayPnl += p.openedAt >= today.getTime() ? (px - p.avgPrice) * p.qty : (q?.change ?? 0) * p.qty;
+    dayPnl += p.openedAt >= today.getTime() ? (px - p.avgPrice) * units : (q?.change ?? 0) * units;
   }
   let realized = 0;
   for (const t of acct.trades) {

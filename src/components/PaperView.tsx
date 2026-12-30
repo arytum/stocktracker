@@ -7,7 +7,9 @@ import { useSWRConfig } from "swr";
 import { usePaper, useQuotes } from "@/lib/hooks";
 import { fmtMoney, fmtPct, fmtPrice, fmtSigned, fmtSignedMoney, quoteHref, tone } from "@/lib/format";
 import {
+  optionLabel,
   orderLabel,
+  parseOptionSymbol,
   summarize,
   tradePrice,
   untradableReason,
@@ -19,11 +21,13 @@ import { Help } from "./Help";
 import { PriceChart, type ChartLine } from "./PriceChart";
 import { SymbolSearch } from "./SymbolSearch";
 import { ErrorNote, Flash, Panel, Skeleton } from "./ui";
+import { OptionChain } from "./paper/OptionChain";
+import { OptionTicket } from "./paper/OptionTicket";
 import { Performance } from "./paper/Performance";
 import { BALANCE_PRESETS, RuleFields, SettingsDialog } from "./paper/Settings";
 import { OrderHistory, Positions, TradeLog, WorkingOrders } from "./paper/Tables";
 import { Ticket } from "./paper/Ticket";
-import { inputCls, type Act } from "./paper/ui";
+import { Seg, inputCls, type Act } from "./paper/ui";
 
 const SYMBOL = /^[A-Z0-9.\-^=]{1,20}$/;
 
@@ -190,6 +194,11 @@ type Tab = "positions" | "orders" | "history" | "trades" | "performance";
 function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act; initialSymbol: string }) {
   const [symbol, setSymbol] = useState(initialSymbol || account.positions[0]?.symbol || "AAPL");
   const [tab, setTab] = useState<Tab>("positions");
+  // The left panel shows either the price chart or the option chain for the symbol.
+  const [panel, setPanel] = useState<"chart" | "options">("chart");
+  const [expiry, setExpiry] = useState<number | null>(null);
+  /** The option contract loaded into the ticket, if any. */
+  const [contract, setContract] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -215,8 +224,8 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
 
   const working = account.orders.filter((o) => o.status === "working");
   const symbols = useMemo(
-    () => [...new Set([symbol, ...account.positions.map((p) => p.symbol), ...account.orders.filter((o) => o.status === "working").map((o) => o.symbol)])],
-    [symbol, account.positions, account.orders],
+    () => [...new Set([symbol, ...(contract ? [contract] : []), ...account.positions.map((p) => p.symbol), ...account.orders.filter((o) => o.status === "working").map((o) => o.symbol)])],
+    [symbol, contract, account.positions, account.orders],
   );
   const { quotes } = useQuotes(symbols);
   const quote = quotes[symbol];
@@ -250,10 +259,24 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineKey, symbol]);
 
-  const select = (s: string) => {
+  const changeSymbol = (s: string) => {
     setSymbol(s);
+    setContract(null);
+    setExpiry(null);
+  };
+  // Bring a position's or order's instrument into the ticket.
+  const select = (x: { symbol: string; opt?: { underlying: string; expiry: number } }) => {
+    if (x.opt) {
+      setSymbol(x.opt.underlying);
+      setContract(x.symbol);
+      setExpiry(x.opt.expiry);
+      setPanel("options");
+    } else {
+      changeSymbol(x.symbol);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const contractInfo = contract ? parseOptionSymbol(contract) : null;
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: "positions", label: "Positions", count: account.positions.length },
@@ -340,10 +363,44 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
             <SymbolSearch
               className="w-full sm:w-64"
               placeholder="Change symbol…"
-              onSelect={(r) => setSymbol(r.symbol)}
+              onSelect={(r) => changeSymbol(r.symbol)}
             />
           </div>
-          {prefs.paperChart && (
+          <div className="flex items-center gap-2 border-b border-line px-4 py-2">
+            <Seg
+              size="sm"
+              value={panel}
+              onChange={setPanel}
+              options={[
+                { value: "chart", label: "Chart" },
+                { value: "options", label: "Options chain" },
+              ]}
+            />
+            <Help label="About options">
+              Options are contracts that let you bet on a stock rising (calls) or falling (puts) by a
+              certain date, for a fraction of the share price. Open the options chain to see every
+              contract for {symbol} and pick one to trade.
+            </Help>
+          </div>
+          {panel === "options" && (
+            <OptionChain
+              symbol={symbol}
+              expiry={expiry}
+              onExpiry={setExpiry}
+              selected={contract}
+              onPick={(c) => {
+                setContract(c.symbol);
+                // On narrow screens the ticket sits below the chain: bring it into view.
+                if (window.innerWidth < 1024) {
+                  window.setTimeout(
+                    () => document.querySelector('[data-tour="paper-trade"]')?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    50,
+                  );
+                }
+              }}
+            />
+          )}
+          {panel === "chart" && prefs.paperChart && (
             <PriceChart
               symbol={symbol}
               livePrice={quote?.price ?? null}
@@ -353,8 +410,23 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
           )}
         </Panel>
 
-        <Panel title={`Trade ${symbol}`} className="self-start">
-          {blocked && quote ? (
+        <Panel
+          title={contractInfo ? `Trade ${optionLabel(contractInfo)}` : `Trade ${symbol}`}
+          className="self-start lg:sticky lg:top-20"
+          tour="paper-trade"
+        >
+          {contract && contractInfo ? (
+            <OptionTicket
+              key={contract}
+              account={account}
+              contract={contract}
+              quote={quotes[contract]}
+              position={account.positions.find((p) => p.symbol === contract)}
+              act={act}
+              onNotice={showNotice}
+              onBack={() => setContract(null)}
+            />
+          ) : blocked && quote ? (
             <ErrorNote>{blocked} Search for a stock, ETF or crypto to trade.</ErrorNote>
           ) : (
             <Ticket
@@ -406,7 +478,9 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
         Paper trading uses simulated money and the site&apos;s market data, which can be delayed. Orders
         fill at the latest available price, including outside market hours; real markets also have
         spreads, partial fills and slippage that are not simulated. Waiting orders are checked while
-        the site is open and caught up from price history the next time you visit.
+        the site is open and caught up from price history the next time you visit. Options are
+        buy-to-open only, fill at the quoted bid or ask, and are settled in cash at expiry rather than
+        exercised into shares.
       </p>
 
       {settingsOpen && (

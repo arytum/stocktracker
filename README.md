@@ -21,6 +21,9 @@ Each account can open a simulated trading account (the **Paper Trading** tab): p
 balance, then place market, limit and stop orders with optional take-profit / stop-loss exits.
 Short selling, a per-trade commission and 1×/2× leverage are configurable.
 
+- **Options:** an options chain per stock or ETF, buying calls and puts (buy to open, sell to
+  close; writing is not supported), market and limit orders, fills at the quoted ask/bid, and
+  automatic cash settlement at expiry against the underlying's close.
 - Fills are priced on the server from the same market data as the rest of the site; the browser
   never supplies a price.
 - There is no background worker. Waiting orders are checked whenever their owner has the site

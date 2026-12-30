@@ -4,6 +4,7 @@ import useSWR from "swr";
 import type { PaperAccount } from "./paper-shared";
 import type {
   ChartData,
+  OptionChain,
   Movers,
   NewsItem,
   Profile,
@@ -113,4 +114,13 @@ export function usePaper() {
     // Waiting orders are checked server-side on each fetch, so poll faster while any exist.
     refreshInterval: (d) => (d?.account?.orders.some((o) => o.status === "working") ? 15_000 : 60_000),
   });
+}
+
+/** One expiry of a symbol's option chain; pass null as the symbol to skip fetching. */
+export function useOptionChain(symbol: string | null, expiry: number | null) {
+  return useSWR<OptionChain>(
+    symbol ? `/api/options?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${expiry}` : ""}` : null,
+    fetcher,
+    { refreshInterval: 15_000, keepPreviousData: true, revalidateOnFocus: false },
+  );
 }

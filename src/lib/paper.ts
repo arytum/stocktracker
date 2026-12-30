@@ -12,6 +12,10 @@ import "server-only";
 import { del, getJSON, setJSON } from "./db";
 import {
   DEFAULT_SETTINGS,
+  multiplier,
+  optionExpired,
+  optionFillPrice,
+  parseOptionSymbol,
   round6,
   summarize,
   tradePrice,
@@ -91,7 +95,12 @@ interface Market {
   quotes: Record<string, Quote>;
   /** Candles to replay per symbol, when catching up after time away. */
   candles: Record<string, { intervalSec: number; candles: Candle[] }>;
+  /** Closing price of the underlying on expiry day, per expired option contract held. */
+  settle: Record<string, number>;
 }
+
+const usd = (n: number) =>
+  `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function priceOf(market: Market, symbol: string): number | null {
   return tradePrice(market.quotes[symbol]);
@@ -106,6 +115,21 @@ function riskProblem(acct: PaperAccount, order: Order, price: number, market: Ma
   const pos = acct.positions.find((p) => p.symbol === order.symbol);
   const before = pos?.qty ?? 0;
   const after = round6(before + (order.side === "buy" ? order.qty : -order.qty));
+  const m = multiplier(order);
+  if (order.opt) {
+    // Options here are buy-to-open, sell-to-close, and always paid for in cash.
+    if (after < 0) {
+      return before > 0
+        ? `You only hold ${before} of this contract. Selling options you don't own (writing) isn't supported.`
+        : "Selling options you don't own (writing) isn't supported. Buy a call or put to open a position.";
+    }
+    if (order.side === "sell") return null;
+    const cost = order.qty * price * m + acct.settings.commission;
+    if (cost > acct.cash + 0.005) {
+      return `Options are paid for in cash: this costs ${usd(cost)} and you have ${usd(Math.max(0, acct.cash))}.`;
+    }
+    return null;
+  }
   if (after < 0 && !acct.settings.allowShort) {
     return before > 0
       ? `You only hold ${before} ${order.symbol}; short selling is turned off in settings.`
@@ -119,7 +143,6 @@ function riskProblem(acct: PaperAccount, order: Order, price: number, market: Ma
   const exposureAfter = s.exposure - Math.abs(before) * price + Math.abs(after) * price;
   const limit = (s.equity - acct.settings.commission) * acct.settings.leverage;
   if (exposureAfter > limit + 0.005) {
-    const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const room = Math.max(0, limit - s.exposure);
     return `Not enough buying power: this order is about ${usd(order.qty * price)} and you have ${usd(room)} available.`;
   }
@@ -132,11 +155,13 @@ function cancel(order: Order, reason: string) {
 }
 
 /** Execute an order at a price and update cash, the position and the trade log. */
-function fill(acct: PaperAccount, order: Order, price: number, t: number) {
+function fill(acct: PaperAccount, order: Order, price: number, t: number, fee?: number) {
   // Candle data carries float noise; keep prices to sensible precision.
   price = price >= 1 ? Math.round(price * 1e4) / 1e4 : Number(price.toPrecision(6));
   const signed = order.side === "buy" ? order.qty : -order.qty;
-  const commission = acct.settings.commission;
+  const commission = fee ?? acct.settings.commission;
+  const m = multiplier(order);
+  const opt = order.opt ? { opt: order.opt } : {};
   const idx = acct.positions.findIndex((p) => p.symbol === order.symbol);
   const pos = idx >= 0 ? acct.positions[idx] : null;
   const before = pos?.qty ?? 0;
@@ -146,16 +171,16 @@ function fill(acct: PaperAccount, order: Order, price: number, t: number) {
   let closedQty = 0;
   if (pos && Math.sign(before) !== Math.sign(signed)) {
     closedQty = Math.min(Math.abs(before), Math.abs(signed));
-    realized = (price - pos.avgPrice) * closedQty * Math.sign(before);
+    realized = (price - pos.avgPrice) * closedQty * Math.sign(before) * m;
   }
 
   if (after === 0) {
     if (idx >= 0) acct.positions.splice(idx, 1);
   } else if (!pos) {
-    acct.positions.push({ symbol: order.symbol, qty: after, avgPrice: price, openedAt: t });
+    acct.positions.push({ symbol: order.symbol, qty: after, avgPrice: price, openedAt: t, ...opt });
   } else if (Math.sign(after) !== Math.sign(before)) {
     // Flipped from long to short or the other way: the remainder is a new position.
-    acct.positions[idx] = { symbol: order.symbol, qty: after, avgPrice: price, openedAt: t };
+    acct.positions[idx] = { symbol: order.symbol, qty: after, avgPrice: price, openedAt: t, ...opt };
   } else {
     if (Math.abs(after) > Math.abs(before)) {
       pos.avgPrice = (pos.avgPrice * Math.abs(before) + price * Math.abs(signed)) / Math.abs(after);
@@ -163,7 +188,7 @@ function fill(acct: PaperAccount, order: Order, price: number, t: number) {
     pos.qty = after;
   }
 
-  acct.cash = acct.cash - signed * price - commission;
+  acct.cash = acct.cash - signed * price * m - commission;
   acct.trades.push({
     id: newId(),
     orderId: order.id,
@@ -175,6 +200,7 @@ function fill(acct: PaperAccount, order: Order, price: number, t: number) {
     realized,
     closedQty,
     t,
+    ...opt,
   });
   order.status = "filled";
   order.filledAt = t;
@@ -202,10 +228,11 @@ function fill(acct: PaperAccount, order: Order, price: number, t: number) {
       acct.orders.push({ ...base, id: newId(), type: "limit", limitPrice: order.tp, role: "tp" });
     }
   }
-  // No position left: its exits have nothing to close.
+  // No position left: its exits (and, for options, any waiting sell) have nothing to close.
   if (after === 0) {
     for (const o of acct.orders) {
-      if (o.status === "working" && o.role && o.symbol === order.symbol) cancel(o, "Position closed");
+      if (o.status !== "working" || o.symbol !== order.symbol) continue;
+      if (o.role || (o.opt && o.side === "sell")) cancel(o, "Position closed");
     }
   }
 }
@@ -241,13 +268,50 @@ function candleTrigger(o: Order, c: Candle): number | null {
 function evaluate(acct: PaperAccount, market: Market, now: number): boolean {
   let changed = false;
 
+  // Settle option contracts that have expired: they pay out what they are worth
+  // at the underlying's closing price (cash-settled), or nothing.
+  for (const p of [...acct.positions]) {
+    if (!p.opt || !optionExpired(p.opt, now)) continue;
+    const close = market.settle[p.symbol];
+    if (close == null) continue; // closing price not available yet: try again next time
+    for (const o of acct.orders) {
+      if (o.status === "working" && o.symbol === p.symbol) cancel(o, "Contract expired");
+    }
+    const value = Math.max(0, p.opt.type === "call" ? close - p.opt.strike : p.opt.strike - close);
+    const expiredAt = (p.opt.expiry + 21 * 3600) * 1000;
+    const order: Order = {
+      id: newId(),
+      symbol: p.symbol,
+      side: "sell",
+      type: "market",
+      qty: Math.abs(p.qty),
+      status: "working",
+      createdAt: expiredAt,
+      checkedAt: expiredAt,
+      opt: p.opt,
+      reason:
+        value > 0
+          ? `Expired in the money: settled at ${usd(value)} with ${p.opt.underlying} at ${usd(close)}`
+          : `Expired worthless with ${p.opt.underlying} at ${usd(close)}`,
+    };
+    acct.orders.push(order);
+    fill(acct, order, value, expiredAt, 0);
+    changed = true;
+  }
+
   // Fills can create exit orders, which may themselves trigger: loop until quiet.
   for (let pass = 0; pass < 6; pass++) {
     let progressed = false;
     for (const o of [...acct.orders]) {
       if (o.status !== "working") continue;
-      const live = priceOf(market, o.symbol);
+      // Shares trade at the latest price; options buy at the ask and sell at the bid.
+      const live = o.opt ? optionFillPrice(market.quotes[o.symbol], o.side) : priceOf(market, o.symbol);
       let hit: { price: number; t: number } | null = null;
+      if (o.opt && optionExpired(o.opt, now)) {
+        cancel(o, "Contract expired");
+        changed = progressed = true;
+        continue;
+      }
 
       const history = market.candles[o.symbol];
       if (history && now - o.checkedAt > CATCH_UP_AFTER_MS) {
@@ -325,7 +389,8 @@ async function loadMarket(acct: PaperAccount, now: number, extra: string[] = [])
   // Which symbols have orders that haven't been checked for a while?
   const stale = new Map<string, number>();
   for (const o of working) {
-    if (o.type !== "market" && now - o.checkedAt > CATCH_UP_AFTER_MS) {
+    // Option contracts have no usable price history; they are checked live only.
+    if (!o.opt && o.type !== "market" && now - o.checkedAt > CATCH_UP_AFTER_MS) {
       stale.set(o.symbol, Math.min(stale.get(o.symbol) ?? Infinity, o.checkedAt));
     }
   }
@@ -340,7 +405,25 @@ async function loadMarket(acct: PaperAccount, now: number, extra: string[] = [])
       }
     }),
   );
-  return { quotes, candles };
+
+  // Expired option contracts settle against the underlying's close on expiry day.
+  const settle: Market["settle"] = {};
+  await Promise.all(
+    acct.positions
+      .filter((p) => p.opt && optionExpired(p.opt, now))
+      .map(async (p) => {
+        try {
+          const chart = await getChart(p.opt!.underlying, "6M");
+          const dayEnd = p.opt!.expiry + 86400;
+          const onDay = chart.candles.filter((c) => c.t < dayEnd);
+          const bar = onDay[onDay.length - 1];
+          if (bar) settle[p.symbol] = bar.c;
+        } catch {
+          // Try again on the next visit.
+        }
+      }),
+  );
+  return { quotes, candles, settle };
 }
 
 /* ---------------------------------------------------------- operations */
@@ -353,7 +436,8 @@ export async function getAccount(username: string): Promise<PaperAccount | null>
   const hasWorking = acct.orders.some((o) => o.status === "working");
   const last = acct.equity[acct.equity.length - 1];
   const snapshotDue = acct.positions.length > 0 && (!last || now - last.t >= SNAPSHOT_EVERY_MS);
-  if (!hasWorking && !snapshotDue) return acct;
+  const hasExpired = acct.positions.some((p) => p.opt && optionExpired(p.opt, now));
+  if (!hasWorking && !snapshotDue && !hasExpired) return acct;
 
   let market: Market;
   try {
@@ -458,7 +542,8 @@ export async function placeOrder(
   input: OrderInput,
 ): Promise<{ account: PaperAccount; order: Order }> {
   const symbol = typeof input.symbol === "string" ? input.symbol.trim().toUpperCase() : "";
-  if (!/^[A-Z0-9.\-^=]{1,20}$/.test(symbol)) throw new PaperError("Pick a symbol to trade.");
+  if (!/^[A-Z0-9.\-^=]{1,24}$/.test(symbol)) throw new PaperError("Pick a symbol to trade.");
+  const opt = parseOptionSymbol(symbol) ?? undefined;
 
   return withLock(username, async () => {
     const acct = await load(username);
@@ -466,9 +551,17 @@ export async function placeOrder(
     const now = Date.now();
     const market = await loadMarket(acct, now, [symbol]);
     const quote = market.quotes[symbol];
-    const blocked = untradableReason(quote);
-    if (blocked) throw new PaperError(blocked);
-    const price = tradePrice(quote)!;
+    let price: number;
+    if (opt) {
+      if (!quote || quote.quoteType !== "OPTION") throw new PaperError("That option contract wasn't found.");
+      if (optionExpired(opt, now)) throw new PaperError("That contract has expired.");
+      // Filled in once the side is known: options buy at the ask and sell at the bid.
+      price = tradePrice(quote) ?? 0;
+    } else {
+      const blocked = untradableReason(quote);
+      if (blocked) throw new PaperError(blocked);
+      price = tradePrice(quote)!;
+    }
 
     let side: Side;
     let type: OrderType;
@@ -488,11 +581,24 @@ export async function placeOrder(
       type = input.type;
       qty = num(input.qty);
     }
-    if (qty == null || qty <= 0) throw new PaperError("Enter how many shares to trade.");
+    if (qty == null || qty <= 0) {
+      throw new PaperError(opt ? "Enter how many contracts to trade." : "Enter how many shares to trade.");
+    }
     qty = round6(qty);
     if (qty <= 0 || qty > 1e9) throw new PaperError("That quantity is out of range.");
 
     const order: Order = { id: newId(), symbol, side, type, qty, status: "working", createdAt: now, checkedAt: now };
+    if (opt) {
+      if (!Number.isInteger(qty) || qty > 10_000) throw new PaperError("Options trade in whole contracts (up to 10,000).");
+      if (type === "stop") throw new PaperError("Option orders can be market or limit.");
+      if ((input.tp != null && input.tp !== "") || (input.sl != null && input.sl !== "")) {
+        throw new PaperError("Take profit and stop loss aren't available for options.");
+      }
+      const p = optionFillPrice(quote, side);
+      if (p == null || (side === "buy" && p <= 0)) throw new PaperError("There is no price to trade this contract at right now.");
+      price = p;
+      order.opt = opt;
+    }
 
     const positive = (v: unknown, name: string): number => {
       const n = num(v);

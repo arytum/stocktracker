@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { fmtMoney, fmtPct, fmtPrice, fmtSignedMoney, quoteHref, tone } from "@/lib/format";
-import { orderLabel, tradePrice, type Order, type PaperAccount } from "@/lib/paper-shared";
+import {
+  instrumentLabel,
+  multiplier,
+  orderLabel,
+  tradePrice,
+  type OptionInfo,
+  type Order,
+  type PaperAccount,
+} from "@/lib/paper-shared";
 import type { Quote } from "@/lib/types";
 import { ErrorNote, Flash } from "../ui";
 import { SidePill, fmtQty, fmtTime, type Act } from "./ui";
@@ -33,6 +41,11 @@ function Table({ head, children }: { head: string[]; children: React.ReactNode }
 
 const tr = "border-t border-line/70 text-right hover:bg-raised/50";
 
+type Pick = (x: { symbol: string; opt?: OptionInfo }) => void;
+
+/** Where the instrument's own page lives: an option links to its underlying stock. */
+const pageOf = (x: { symbol: string; opt?: OptionInfo }) => quoteHref(x.opt?.underlying ?? x.symbol);
+
 export function Positions({
   account,
   quotes,
@@ -43,7 +56,7 @@ export function Positions({
 }: {
   account: PaperAccount;
   quotes: Record<string, Quote>;
-  onSelect: (symbol: string) => void;
+  onSelect: Pick;
   act: Act;
   onNotice: (text: string) => void;
   busyId: string | null;
@@ -59,13 +72,14 @@ export function Positions({
     <Table head={["Symbol", "Side", "Qty", "Avg price", "Last", "Value", "Open P&L", ""]}>
       {account.positions.map((p) => {
         const px = tradePrice(quotes[p.symbol]);
-        const pnl = px != null ? (px - p.avgPrice) * p.qty : null;
+        const m = multiplier(p);
+        const pnl = px != null ? (px - p.avgPrice) * p.qty * m : null;
         const pct = px != null ? ((px - p.avgPrice) / p.avgPrice) * 100 * Math.sign(p.qty) : null;
         return (
           <tr key={p.symbol} className={tr}>
             <td className={`${td} text-left`}>
-              <button type="button" onClick={() => onSelect(p.symbol)} className="font-semibold hover:text-accent">
-                {p.symbol}
+              <button type="button" onClick={() => onSelect(p)} className="font-semibold hover:text-accent">
+                {instrumentLabel(p)}
               </button>
             </td>
             <td className={td}>
@@ -76,13 +90,13 @@ export function Positions({
             <td className={`${td} font-medium`}>
               <Flash value={px}>{fmtPrice(px)}</Flash>
             </td>
-            <td className={`${td} num`}>{px != null ? fmtMoney(Math.abs(p.qty) * px) : "—"}</td>
+            <td className={`${td} num`}>{px != null ? fmtMoney(Math.abs(p.qty) * px * m) : "—"}</td>
             <td className={`${td} num ${tone(pnl)}`}>
               {fmtSignedMoney(pnl)} <span className="text-xs">({fmtPct(pct)})</span>
             </td>
             <td className={td}>
               <span className="flex justify-end gap-1.5">
-                <button type="button" className={rowBtn} onClick={() => onSelect(p.symbol)}>
+                <button type="button" className={rowBtn} onClick={() => onSelect(p)}>
                   Trade
                 </button>
                 <button
@@ -93,7 +107,7 @@ export function Positions({
                     const res = await act({ action: "order", symbol: p.symbol, close: true });
                     onNotice(
                       res.ok
-                        ? `Closed ${p.symbol} at ${fmtPrice(res.order?.fillPrice, "USD")}`
+                        ? `Closed ${instrumentLabel(p)} at ${fmtPrice(res.order?.fillPrice, "USD")}`
                         : res.error,
                     );
                   }}
@@ -122,7 +136,7 @@ export function WorkingOrders({
 }: {
   account: PaperAccount;
   quotes: Record<string, Quote>;
-  onSelect: (symbol: string) => void;
+  onSelect: Pick;
   act: Act;
   onNotice: (text: string) => void;
 }) {
@@ -144,8 +158,8 @@ export function WorkingOrders({
         return (
           <tr key={o.id} className={tr}>
             <td className={`${td} text-left`}>
-              <button type="button" onClick={() => onSelect(o.symbol)} className="font-semibold hover:text-accent">
-                {o.symbol}
+              <button type="button" onClick={() => onSelect(o)} className="font-semibold hover:text-accent">
+                {instrumentLabel(o)}
               </button>
             </td>
             <td className={td}>
@@ -163,7 +177,7 @@ export function WorkingOrders({
                 className={rowBtn}
                 onClick={async () => {
                   const res = await act({ action: "cancel", id: o.id });
-                  onNotice(res.ok ? `Cancelled ${orderLabel(o).toLowerCase()} order for ${o.symbol}` : res.error);
+                  onNotice(res.ok ? `Cancelled ${orderLabel(o).toLowerCase()} order for ${instrumentLabel(o)}` : res.error);
                 }}
               >
                 Cancel
@@ -191,8 +205,8 @@ export function OrderHistory({ account }: { account: PaperAccount }) {
         <tr key={o.id} className={tr}>
           <td className={`${td} text-left text-muted`}>{fmtTime(o.filledAt ?? o.createdAt)}</td>
           <td className={`${td} font-semibold`}>
-            <Link href={quoteHref(o.symbol)} className="hover:text-accent">
-              {o.symbol}
+            <Link href={pageOf(o)} className="hover:text-accent">
+              {instrumentLabel(o)}
             </Link>
           </td>
           <td className={td}>
@@ -206,7 +220,7 @@ export function OrderHistory({ account }: { account: PaperAccount }) {
               {o.status}
             </span>
           </td>
-          <td className={`${td} max-w-xs truncate text-left text-xs text-muted`} title={o.reason}>
+          <td className={`${td} max-w-sm truncate text-left text-xs text-muted`} title={o.reason}>
             {o.reason ?? ""}
           </td>
         </tr>
@@ -226,8 +240,8 @@ export function TradeLog({ account }: { account: PaperAccount }) {
         <tr key={t.id} className={tr}>
           <td className={`${td} text-left text-muted`}>{fmtTime(t.t)}</td>
           <td className={`${td} font-semibold`}>
-            <Link href={quoteHref(t.symbol)} className="hover:text-accent">
-              {t.symbol}
+            <Link href={pageOf(t)} className="hover:text-accent">
+              {instrumentLabel(t)}
             </Link>
           </td>
           <td className={td}>
@@ -235,7 +249,7 @@ export function TradeLog({ account }: { account: PaperAccount }) {
           </td>
           <td className={`${td} num`}>{fmtQty(t.qty)}</td>
           <td className={`${td} num`}>{fmtPrice(t.price)}</td>
-          <td className={`${td} num text-muted`}>{fmtMoney(t.qty * t.price)}</td>
+          <td className={`${td} num text-muted`}>{fmtMoney(t.qty * t.price * multiplier(t))}</td>
           <td className={`${td} num text-muted`}>{t.commission ? fmtMoney(t.commission) : "—"}</td>
           <td className={`${td} num ${t.closedQty ? tone(t.realized) : "text-faint"}`}>
             {t.closedQty ? fmtSignedMoney(t.realized) : "opened"}
