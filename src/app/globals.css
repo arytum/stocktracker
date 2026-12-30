@@ -49,7 +49,12 @@ body {
 
 /* Keeps tour targets clear of the sticky header when scrolled to. */
 [data-tour] {
-  scroll-margin-top: 4.5rem;
+  scroll-margin-top: 7.5rem; /* two-row header on phones */
+}
+@media (min-width: 40rem) {
+  [data-tour] {
+    scroll-margin-top: 4.5rem;
+  }
 }
 
 .num {

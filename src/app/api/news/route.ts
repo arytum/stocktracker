@@ -4,5 +4,5 @@ import { getNews } from "@/lib/yahoo";
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get("q") ?? "";
-  return respond(() => getNews(q, 10), 300);
+  return respond(() => getNews(q, 10), 60);
 }

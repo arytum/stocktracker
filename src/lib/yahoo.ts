@@ -173,7 +173,7 @@ export function normalizeSymbols(input: string): string[] {
 export async function getQuotes(symbols: string[]): Promise<Quote[]> {
   if (symbols.length === 0) return [];
   const key = [...symbols].sort().join(",");
-  const quotes = await cached(`q:${key}`, 2500, async () => {
+  const quotes = await cached(`q:${key}`, 1500, async () => {
     const data = await getJson(
       `${Q2}/v7/finance/quote?symbols=${encodeURIComponent(key)}`,
       true,
@@ -235,7 +235,7 @@ export async function getChart(symbol: string, rangeKey: RangeKey): Promise<Char
 export async function getSparks(symbols: string[]): Promise<Spark[]> {
   if (symbols.length === 0) return [];
   const key = [...symbols].sort().join(",");
-  return cached(`s:${key}`, 60_000, async () => {
+  return cached(`s:${key}`, 30_000, async () => {
     const out: Spark[] = [];
     // The endpoint accepts a limited number of symbols per call.
     for (let i = 0; i < symbols.length; i += 20) {
@@ -297,7 +297,7 @@ export async function search(query: string): Promise<SearchResult[]> {
 export async function getNews(query: string, count = 10): Promise<NewsItem[]> {
   const q = query.trim().slice(0, 40);
   if (!q) return [];
-  return cached(`news:${q.toLowerCase()}:${count}`, 5 * 60_000, async () => {
+  return cached(`news:${q.toLowerCase()}:${count}`, 60_000, async () => {
     const data = await getJson(
       `${Q1}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=0&newsCount=${count}`,
     );

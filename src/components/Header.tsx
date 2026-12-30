@@ -9,9 +9,10 @@ import { quoteHref } from "@/lib/format";
 import { logOut, useUsername } from "@/lib/store";
 import { SymbolSearch } from "./SymbolSearch";
 
-const NAV = [
+const NAV: { href: string; label: string; short?: string }[] = [
   { href: "/", label: "Markets" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/paper", label: "Paper Trading", short: "Paper" },
 ];
 
 function MarketStatus() {
@@ -51,7 +52,14 @@ function NavLinks({ pathname }: { pathname: string | null }) {
               on ? "bg-raised text-ink" : "text-muted hover:text-ink"
             }`}
           >
-            {n.label}
+            {n.short ? (
+              <>
+                <span className="sm:hidden">{n.short}</span>
+                <span className="hidden sm:inline">{n.label}</span>
+              </>
+            ) : (
+              n.label
+            )}
           </Link>
         );
       })}
@@ -124,7 +132,7 @@ export function Header() {
   const router = useRouter();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:flex-nowrap sm:gap-x-6 sm:px-6 sm:py-0">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
             <rect width="24" height="24" rx="6" fill="var(--color-accent)" />
@@ -149,7 +157,7 @@ export function Header() {
         </Suspense>
         <SymbolSearch
           tour="search"
-          className="min-w-0 flex-1 sm:max-w-md"
+          className="order-last min-w-0 basis-full sm:order-none sm:max-w-md sm:flex-1 sm:basis-auto"
           onSelect={(r) => router.push(quoteHref(r.symbol))}
         />
         <div className="ml-auto flex shrink-0 items-center gap-4">

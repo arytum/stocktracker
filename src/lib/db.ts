@@ -124,3 +124,14 @@ export async function incr(key: string, ttlSeconds: number): Promise<number> {
     return n;
   }, true);
 }
+
+export async function del(key: string): Promise<void> {
+  assertConfigured();
+  if (useRedis) {
+    await redis<number>("DEL", key);
+    return;
+  }
+  await withFile((d) => {
+    delete d[key];
+  }, true);
+}

@@ -16,7 +16,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
   const login = new URL("/login", req.url);
-  if (pathname !== "/") login.searchParams.set("next", pathname);
+  if (pathname !== "/") login.searchParams.set("next", pathname + req.nextUrl.search);
   return NextResponse.redirect(login);
 }
 

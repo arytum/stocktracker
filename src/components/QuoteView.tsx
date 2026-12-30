@@ -135,7 +135,7 @@ function About({ symbol }: { symbol: string }) {
 
 export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
   const symbol = decodeURIComponent(use(params).symbol).toUpperCase();
-  const { quotes, error, isLoading } = useQuotes([symbol], 4000);
+  const { quotes, error, isLoading } = useQuotes([symbol]);
   const { data: profile } = useProfile(symbol);
   const watchlist = useWatchlist();
   const q = quotes[symbol];
@@ -171,7 +171,7 @@ export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
             </>
           )}
         </div>
-        <div data-tour="watch-actions" className="flex gap-2">
+        <div data-tour="watch-actions" className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => toggleWatch(symbol)}
@@ -187,6 +187,12 @@ export function QuoteView({ params }: { params: Promise<{ symbol: string }> }) {
             </svg>
             {watched ? "Watching" : "Watch"}
           </button>
+          <Link
+            href={`/paper?symbol=${encodeURIComponent(symbol)}`}
+            className="flex h-9 items-center rounded-lg border border-line bg-raised px-3 text-sm font-medium hover:border-faint"
+          >
+            Paper trade
+          </Link>
           <Link
             href={`/portfolio?add=${encodeURIComponent(symbol)}`}
             className="flex h-9 items-center rounded-lg border border-line bg-raised px-3 text-sm font-medium hover:border-faint"

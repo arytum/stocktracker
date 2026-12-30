@@ -14,6 +14,19 @@ Built with Next.js (App Router), Tailwind CSS, SWR and TradingView Lightweight C
 
 Quotes refresh every few seconds while the tab is open.
 
+## Paper trading
+
+Each account can open a simulated trading account (the **Paper Trading** tab): pick a starting
+balance, then place market, limit and stop orders with optional take-profit / stop-loss exits.
+Short selling, a per-trade commission and 1×/2× leverage are configurable.
+
+- Fills are priced on the server from the same market data as the rest of the site; the browser
+  never supplies a price.
+- There is no background worker. Waiting orders are checked whenever their owner has the site
+  open, and on the next visit the engine replays price candles since the last check, so orders
+  touched in the meantime still fill.
+- Everything is stored per account (`paper:<username>`), alongside the watchlist and portfolio.
+
 ## Accounts
 
 The whole site is behind a login. Each account has its own watchlist and portfolio, stored on the

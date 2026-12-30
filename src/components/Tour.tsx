@@ -173,6 +173,11 @@ const STEPS: Step[] = [
     body: "These totals update with live prices: what your holdings are worth, how much they moved today, and your overall gain or loss since you bought.",
   },
   {
+    route: "/paper",
+    title: "Paper trading",
+    body: "Practise trading with simulated money at real prices. Choose a starting balance, then buy and sell with market, limit and stop orders, attach a take-profit or stop-loss, and track every position, order and trade. It's private to your account and never touches real money.",
+  },
+  {
     title: "That's the tour",
     body: "Your watchlist and portfolio are saved to your account, so they follow you to any device you log in on. You can replay this demo any time from the link at the bottom of every page.",
   },

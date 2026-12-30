@@ -35,12 +35,21 @@ const RANGE_LABEL: Record<RangeKey, string> = {
 
 type ChartType = "area" | "candles";
 
+export interface ChartLine {
+  price: number;
+  color: string;
+  title: string;
+}
+
 export function PriceChart({
   symbol,
   livePrice,
   live,
+  lines,
 }: {
   symbol: string;
+  /** Extra horizontal price markers, e.g. a position's cost or waiting orders. Memoise it. */
+  lines?: ChartLine[];
   /** Latest quote price; used to keep the last bar of the 1D chart ticking. */
   livePrice: number | null;
   live: boolean;
@@ -192,6 +201,31 @@ export function PriceChart({
       chart.timeScale().fitContent();
     }
   }, [data, type, range]);
+
+  // Draw the caller's price markers on whichever series is current.
+  useEffect(() => {
+    const s = mainRef.current;
+    if (!s || !lines?.length) return;
+    const made = lines.map((l) =>
+      s.createPriceLine({
+        price: l.price,
+        color: l.color,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: l.title,
+      }),
+    );
+    return () => {
+      for (const pl of made) {
+        try {
+          s.removePriceLine(pl);
+        } catch {
+          // The series was already torn down with the chart.
+        }
+      }
+    };
+  }, [lines, data, type, range]);
 
   // Keep the final bar of the intraday chart in step with the live quote.
   useEffect(() => {
