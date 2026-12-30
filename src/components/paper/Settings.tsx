@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmtMoney } from "@/lib/format";
 import type { PaperAccount } from "@/lib/paper-shared";
+import { setPref, usePrefs } from "@/lib/prefs";
 import { Seg, Toggle, inputCls, type Act } from "./ui";
 
 export const BALANCE_PRESETS = [10_000, 25_000, 100_000, 1_000_000];
@@ -90,6 +91,7 @@ export function SettingsDialog({
   const [resetting, setResetting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const prefs = usePrefs();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -182,6 +184,29 @@ export function SettingsDialog({
         >
           Save settings
         </button>
+
+        <h3 className="mt-6 text-xs font-semibold uppercase tracking-wider text-faint">Layout</h3>
+        <p className="mt-1 text-xs text-faint">Applies straight away, on this device.</p>
+        <div className="mt-3 space-y-4">
+          <Toggle
+            checked={prefs.paperSummary}
+            onChange={(v) => setPref("paperSummary", v)}
+            label="Account summary"
+            hint="The row of cards with account value, buying power and P&L."
+          />
+          <Toggle
+            checked={prefs.paperChart}
+            onChange={(v) => setPref("paperChart", v)}
+            label="Price chart"
+            hint="Hide it for a compact, tables-only view."
+          />
+          <Toggle
+            checked={prefs.paperLines}
+            onChange={(v) => setPref("paperLines", v)}
+            label="My trades on the chart"
+            hint="Draw your entry price and waiting orders as lines on the chart."
+          />
+        </div>
 
         <div className="mt-6 rounded-xl border border-down/30 p-4">
           <h3 className="text-sm font-semibold">Reset account</h3>

@@ -16,6 +16,7 @@ import {
 } from "@/lib/format";
 import { toggleWatch, useLots, useWatchlist } from "@/lib/store";
 import type { Quote } from "@/lib/types";
+import { Help } from "./Help";
 import { News } from "./News";
 import { PriceChart } from "./PriceChart";
 import { ErrorNote, Flash, Panel, Skeleton } from "./ui";
@@ -33,10 +34,36 @@ function RangeBar({ low, high, value }: { low: number | null; high: number | nul
   );
 }
 
+const STAT_HELP: Record<string, string> = {
+  "Previous close": "The price at the end of the last regular trading session. Today's change is measured from here.",
+  Open: "The first price traded when today's regular session began.",
+  "Day range": "The lowest and highest prices traded today. The dot shows where the current price sits between them.",
+  "52-week range": "The lowest and highest prices of the past year. The dot shows where today's price sits in that range.",
+  Volume: "How many shares have changed hands today.",
+  "Avg volume (3M)": "The average number of shares traded per day over the last three months. Compare with today's volume to see if trading is unusually busy.",
+  "Market cap": "What the whole company is worth at today's share price: price multiplied by the number of shares.",
+  Beta: "How much the stock tends to move compared with the overall market. 1 moves with the market, above 1 swings more, below 1 swings less.",
+  "P/E (TTM)": "Price-to-earnings: the share price divided by the last 12 months of profit per share. A rough gauge of how expensive the stock is relative to what it earns.",
+  "Forward P/E": "The share price divided by analysts' forecast profit per share for the coming year, rather than the past year.",
+  "EPS (TTM)": "Earnings per share: the company's profit over the last 12 months divided by its number of shares.",
+  "Dividend yield": "The yearly dividend as a percentage of the share price: the cash return you'd receive just for holding it.",
+  Bid: "The highest price a buyer is currently offering.",
+  Ask: "The lowest price a seller is currently accepting. The gap between bid and ask is the spread.",
+  "Profit margin": "How much of each dollar of sales the company keeps as profit.",
+  "Next earnings": "When the company is next expected to report its results. Prices often move sharply around this date.",
+  Shares: "How many shares you hold in this stock across all the lots in your portfolio.",
+  "Market value": "What your shares are worth at the current price.",
+  "Avg cost": "The average price you paid per share.",
+  "Total return": "Your gain or loss on this holding since you bought it.",
+};
+
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="border-b border-line/70 py-2.5">
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="text-xs text-muted">
+        {label}
+        {STAT_HELP[label] && <Help label={`About ${label}`}>{STAT_HELP[label]}</Help>}
+      </dt>
       <dd className="num mt-0.5 text-sm font-medium">{children}</dd>
     </div>
   );

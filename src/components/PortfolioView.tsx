@@ -14,6 +14,7 @@ import {
   tone,
 } from "@/lib/format";
 import { addLot, removeSymbolLots, useLots, useUserLoaded } from "@/lib/store";
+import { Help } from "./Help";
 import { SymbolSearch } from "./SymbolSearch";
 import { ErrorNote, Flash, Panel } from "./ui";
 
@@ -177,10 +178,20 @@ function Donut({ rows, total }: { rows: Row[]; total: number }) {
   );
 }
 
+const CARD_HELP: Record<string, string> = {
+  "Total value": "What all the holdings you've entered are worth at current prices.",
+  "Day change": "How much your holdings have gained or lost today, in dollars and as a percentage.",
+  "Total return": "Your overall gain or loss: current value minus what you paid.",
+  "Cost basis": "The total you paid for your holdings: shares multiplied by the cost per share you entered.",
+};
+
 function Card({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-line bg-panel px-4 py-3.5">
-      <div className="text-xs text-muted">{label}</div>
+      <div className="text-xs text-muted">
+        {label}
+        {CARD_HELP[label] && <Help label={`About ${label}`}>{CARD_HELP[label]}</Help>}
+      </div>
       <div className="num mt-1 text-xl font-semibold tracking-tight">{children}</div>
       {sub && <div className="num mt-0.5 text-xs">{sub}</div>}
     </div>

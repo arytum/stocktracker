@@ -1,7 +1,8 @@
 # Tummala Markets — Stock Tracker
 
 A stock tracker with live quotes, interactive charts, a watchlist and a portfolio view.
-Built with Next.js (App Router), Tailwind CSS, SWR and TradingView Lightweight Charts.
+Built with Next.js (App Router), Tailwind CSS and SWR. Charts are drawn by the app's own canvas
+renderer.
 
 ## Features
 
@@ -59,10 +60,10 @@ Then open http://localhost:3000.
 
 ## Data source
 
-All market data is fetched server-side in `src/lib/yahoo.ts` from Yahoo Finance's public,
-unofficial JSON endpoints and exposed to the UI through `/api/*` routes. No API key is needed,
-but the endpoints are undocumented and can rate-limit or block cloud hosts. To switch to a keyed
-provider (Finnhub, Twelve Data, Polygon…), reimplement the functions exported from that file —
+All market data is fetched server-side in `src/lib/market.ts` and exposed to the UI through
+`/api/*` routes. The upstream source is a public but unofficial, undocumented feed: it needs no
+API key, but it comes with no licence or uptime guarantee and can rate-limit or block cloud hosts.
+To switch to a licensed, keyed provider, reimplement the functions exported from that file —
 nothing else needs to change.
 
 ## Deploying

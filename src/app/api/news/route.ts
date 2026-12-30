@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { respond } from "@/lib/api";
-import { getNews } from "@/lib/yahoo";
+import { getNews } from "@/lib/market";
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get("q") ?? "";

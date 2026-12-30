@@ -24,7 +24,7 @@ import {
 } from "./paper-shared";
 import type { Candle, Quote, RangeKey } from "./types";
 import { newId } from "./userdata";
-import { getChart, getQuotes } from "./yahoo";
+import { getChart, getQuotes } from "./market";
 
 export class PaperError extends Error {
   constructor(

@@ -1,5 +1,5 @@
 import "server-only";
-import { UpstreamError } from "./yahoo";
+import { UpstreamError } from "./market";
 
 /** Run a data loader and turn the result (or failure) into a JSON response. */
 export async function respond<T>(load: () => Promise<T>, maxAge = 0): Promise<Response> {

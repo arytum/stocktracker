@@ -12,6 +12,7 @@ import {
   type Summary,
 } from "@/lib/paper-shared";
 import type { Quote } from "@/lib/types";
+import { Help } from "../Help";
 import { Seg, fmtQty, inputCls, type Act } from "./ui";
 
 const TYPE_HELP: Record<OrderType, string> = {
@@ -196,7 +197,15 @@ export function Ticket({
             { value: "stop", label: "Stop" },
           ]}
         />
-        <p className="mt-1.5 text-xs text-faint">{TYPE_HELP[type]}</p>
+        <p className="mt-1.5 text-xs text-faint">
+          {TYPE_HELP[type]}
+          <Help label="About order types">
+            <b>Market</b> buys or sells immediately at the current price. <b>Limit</b> sets the worst
+            price you&apos;ll accept and waits for it: use it to buy below, or sell above, today&apos;s
+            price. <b>Stop</b> waits for the price to move through a level and then trades at the
+            market: use it to buy a breakout above, or sell on a drop below, today&apos;s price.
+          </Help>
+        </p>
       </div>
 
       {type !== "market" && (
@@ -218,7 +227,14 @@ export function Ticket({
 
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-xs text-muted">{mode === "shares" ? "Quantity" : "Amount"}</span>
+          <span className="text-xs text-muted">
+            {mode === "shares" ? "Quantity" : "Amount"}
+            <Help label="About order size">
+              How much to trade. Switch between a number of shares and a dollar amount; in dollars,
+              the site works out how many shares that buys. The % buttons fill in that share of the
+              most you can currently trade.
+            </Help>
+          </span>
           <Seg
             size="sm"
             value={mode}
@@ -270,10 +286,10 @@ export function Ticket({
       <div className="space-y-2 rounded-lg border border-line p-3">
         {(
           [
-            ["Take profit", tpOn, setTpOn, tp, setTp, tpGain, buy ? "above" : "below"],
-            ["Stop loss", slOn, setSlOn, sl, setSl, slLoss, buy ? "below" : "above"],
+            ["Take profit", tpOn, setTpOn, tp, setTp, tpGain, buy ? "above" : "below", "An exit order that closes this trade automatically once it has gained enough: when the price reaches the level you set. The amount shown is the profit it would lock in."],
+            ["Stop loss", slOn, setSlOn, sl, setSl, slLoss, buy ? "below" : "above", "An exit order that closes this trade automatically to cap the damage if the price moves against you to the level you set. If the price gaps past it, it fills at the next available price."],
           ] as const
-        ).map(([label, on, setOn, val, setVal, pnl, where]) => (
+        ).map(([label, on, setOn, val, setVal, pnl, where, help]) => (
           <div key={label}>
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input
@@ -282,7 +298,10 @@ export function Ticket({
                 checked={on}
                 onChange={(e) => setOn(e.target.checked)}
               />
-              {label}
+              <span>
+                {label}
+                <Help label={`About ${label.toLowerCase()}`}>{help}</Help>
+              </span>
               {on && pnl != null && (
                 <span className={`num ml-auto text-xs ${tone(pnl)}`}>{fmtSignedMoney(pnl)}</span>
               )}
@@ -316,7 +335,12 @@ export function Ticket({
           </div>
         )}
         <div className="flex justify-between">
-          <dt className="text-muted">Buying power</dt>
+          <dt className="text-muted">
+            Buying power
+            <Help label="About buying power">
+              The most you can add to positions right now. An order larger than this is rejected.
+            </Help>
+          </dt>
           <dd>{fmtMoney(summary.buyingPower)}</dd>
         </div>
         {held !== 0 && (

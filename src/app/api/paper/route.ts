@@ -2,7 +2,7 @@ import { currentUser } from "@/lib/auth";
 import { StorageError } from "@/lib/db";
 import { PaperError, cancelOrder, getAccount, placeOrder, setupAccount, updateSettings } from "@/lib/paper";
 import { readBody } from "@/lib/respond-auth";
-import { UpstreamError } from "@/lib/yahoo";
+import { UpstreamError } from "@/lib/market";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 

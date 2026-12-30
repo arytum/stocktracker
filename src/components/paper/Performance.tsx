@@ -2,6 +2,7 @@
 
 import { fmtMoney, fmtNumber, fmtSignedMoney, tone } from "@/lib/format";
 import type { PaperAccount, Summary } from "@/lib/paper-shared";
+import { Help } from "../Help";
 import { fmtTime } from "./ui";
 
 function EquityCurve({ account, equity }: { account: PaperAccount; equity: number }) {
@@ -51,8 +52,11 @@ function EquityCurve({ account, equity }: { account: PaperAccount; equity: numbe
 
 function Stat({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <div className="rounded-lg border border-line px-3 py-2.5" title={hint}>
-      <dt className="text-xs text-muted">{label}</dt>
+    <div className="rounded-lg border border-line px-3 py-2.5">
+      <dt className="text-xs text-muted">
+        {label}
+        {hint && <Help label={`About ${label}`}>{hint}</Help>}
+      </dt>
       <dd className="num mt-0.5 text-sm font-semibold">{children}</dd>
     </div>
   );
@@ -80,20 +84,20 @@ export function Performance({ account, summary }: { account: PaperAccount; summa
         <Stat label="Win rate" hint="Share of closed trades that made money">
           {closing.length ? `${fmtNumber((wins.length / closing.length) * 100, 1)}%` : dash}
         </Stat>
-        <Stat label="Average win">
+        <Stat label="Average win" hint="The typical profit on a winning trade.">
           <span className="text-up">{wins.length ? fmtSignedMoney(grossWin / wins.length) : dash}</span>
         </Stat>
-        <Stat label="Average loss">
+        <Stat label="Average loss" hint="The typical loss on a losing trade. Traders aim for average wins larger than average losses.">
           <span className="text-down">{losses.length ? fmtSignedMoney(-grossLoss / losses.length) : dash}</span>
         </Stat>
         <Stat label="Profit factor" hint="Total won divided by total lost. Above 1 is profitable.">
           {grossLoss > 0 ? fmtNumber(grossWin / grossLoss) : wins.length ? "∞" : dash}
         </Stat>
-        <Stat label="Commissions paid">{fmtMoney(fees)}</Stat>
-        <Stat label="Best trade">
+        <Stat label="Commissions paid" hint="Total fees charged on your fills, at the per-trade commission set in settings.">{fmtMoney(fees)}</Stat>
+        <Stat label="Best trade" hint="The largest profit from a single closing trade.">
           <span className={tone(best)}>{best != null ? fmtSignedMoney(best) : dash}</span>
         </Stat>
-        <Stat label="Worst trade">
+        <Stat label="Worst trade" hint="The largest loss from a single closing trade.">
           <span className={tone(worst)}>{worst != null ? fmtSignedMoney(worst) : dash}</span>
         </Stat>
         <Stat label="Realized P&L" hint="Locked-in profit and loss, after commissions">
@@ -105,7 +109,7 @@ export function Performance({ account, summary }: { account: PaperAccount; summa
         <Stat label="Invested" hint="Total size of open positions">
           {fmtMoney(summary.exposure)}
         </Stat>
-        <Stat label="Starting balance">{fmtMoney(account.startingCash)}</Stat>
+        <Stat label="Starting balance" hint="The simulated cash this account began with. Change it by resetting the account in settings.">{fmtMoney(account.startingCash)}</Stat>
       </dl>
     </div>
   );

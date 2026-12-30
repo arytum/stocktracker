@@ -14,6 +14,8 @@ import {
   type Order,
   type PaperAccount,
 } from "@/lib/paper-shared";
+import { usePrefs } from "@/lib/prefs";
+import { Help } from "./Help";
 import { PriceChart, type ChartLine } from "./PriceChart";
 import { SymbolSearch } from "./SymbolSearch";
 import { ErrorNote, Flash, Panel, Skeleton } from "./ui";
@@ -172,8 +174,11 @@ function SummaryCard({
   sub?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-panel px-3.5 py-3" title={hint}>
-      <div className="text-xs text-muted">{label}</div>
+    <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
+      <div className="text-xs text-muted">
+        {label}
+        <Help label={`About ${label}`}>{hint}</Help>
+      </div>
       <div className="num mt-0.5 truncate text-base font-semibold tracking-tight sm:text-lg">{children}</div>
       {sub && <div className="num text-xs">{sub}</div>}
     </div>
@@ -189,6 +194,7 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
+  const prefs = usePrefs();
 
   const showNotice = useCallback((text: string) => {
     setNotice(text);
@@ -280,30 +286,32 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
         </button>
       </div>
 
+      {prefs.paperSummary && (
       <div data-tour="paper-summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <SummaryCard label="Account value" hint="Cash plus the current value of your positions">
+        <SummaryCard label="Account value" hint="What your whole account is worth right now: your cash plus the current value of everything you hold.">
           <Flash value={summary.equity}>{fmtMoney(summary.equity)}</Flash>
         </SummaryCard>
-        <SummaryCard label="Buying power" hint="How much more you could put into positions right now">
+        <SummaryCard label="Buying power" hint="How much more you could put into new positions right now. It shrinks as you buy and grows as you sell. With 2× leverage it can be up to twice your account value.">
           {fmtMoney(summary.buyingPower)}
         </SummaryCard>
-        <SummaryCard label="Cash" hint="Money not in positions. Selling short adds cash; it is owed back when you cover.">
+        <SummaryCard label="Cash" hint="Money that isn't in positions. Selling short adds cash now, but you owe it back when you buy the shares back to close.">
           {fmtMoney(summary.cash)}
         </SummaryCard>
-        <SummaryCard label="Day P&L" hint="Profit and loss so far today, on open positions and closed trades">
+        <SummaryCard label="Day P&L" hint="Profit and loss so far today: today's price moves on what you hold, plus anything you closed today.">
           <span className={tone(summary.dayPnl)}>{fmtSignedMoney(summary.dayPnl)}</span>
         </SummaryCard>
-        <SummaryCard label="Open P&L" hint="Profit and loss on positions you still hold">
+        <SummaryCard label="Open P&L" hint="Profit or loss on positions you still hold, also called unrealized P&L. It keeps changing with the price and only becomes final when you close.">
           <span className={tone(summary.unrealized)}>{fmtSignedMoney(summary.unrealized)}</span>
         </SummaryCard>
         <SummaryCard
           label="Total return"
-          hint="Change in account value since you started"
+          hint="How much your account value has changed since you started or last reset, in dollars and as a percentage."
           sub={<span className={tone(summary.totalReturn)}>{fmtPct(summary.totalReturnPct)}</span>}
         >
           <span className={tone(summary.totalReturn)}>{fmtSignedMoney(summary.totalReturn)}</span>
         </SummaryCard>
       </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <Panel className="min-w-0">
@@ -335,7 +343,14 @@ function Desk({ account, act, initialSymbol }: { account: PaperAccount; act: Act
               onSelect={(r) => setSymbol(r.symbol)}
             />
           </div>
-          <PriceChart symbol={symbol} livePrice={quote?.price ?? null} live={quote?.marketState === "REGULAR"} lines={lines} />
+          {prefs.paperChart && (
+            <PriceChart
+              symbol={symbol}
+              livePrice={quote?.price ?? null}
+              live={quote?.marketState === "REGULAR"}
+              lines={prefs.paperLines ? lines : undefined}
+            />
+          )}
         </Panel>
 
         <Panel title={`Trade ${symbol}`} className="self-start">

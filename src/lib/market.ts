@@ -1,9 +1,9 @@
 // Server-only market data provider.
 //
-// This talks to Yahoo Finance's public (unofficial, undocumented) JSON
-// endpoints. Everything the rest of the app needs goes through the functions
-// exported here, so swapping in a keyed provider later (Finnhub, Twelve Data,
-// Polygon...) means reimplementing this one file.
+// Everything the rest of the app needs goes through the functions exported
+// here. The upstream source is a public but unofficial, undocumented JSON
+// feed with no licence or service guarantee; to move to a licensed, keyed
+// provider, reimplement this one file.
 /* eslint-disable @typescript-eslint/no-explicit-any -- upstream responses are untyped JSON */
 import "server-only";
 import type {
